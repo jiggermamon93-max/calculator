@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>CALC — Premium Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,200;0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────────────────
+   FOUNDATION
+───────────────────────────────────── */
+:root {
+  --bg-1: #0c0e14;
+  --bg-2: #12151e;
+  --surface: rgba(255,255,255,0.045);
+  --surface-hover: rgba(255,255,255,0.08);
+  --surface-active: rgba(255,255,255,0.12);
+  --border: rgba(255,255,255,0.07);
+  --border-bright: rgba(255,255,255,0.14);
+
+  --accent: #6c63ff;
+  --accent-glow: rgba(108,99,255,0.45);
+  --accent-2: #ff6584;
+  --accent-3: #43e97b;
+
+  --num-bg: rgba(255,255,255,0.06);
+  --num-hover: rgba(255,255,255,0.11);
+  --op-bg: rgba(108,99,255,0.18);
+  --op-hover: rgba(108,99,255,0.32);
+  --eq-bg: linear-gradient(135deg, #6c63ff, #a78bfa);
+  --clear-bg: rgba(255,101,132,0.18);
+  --clear-hover: rgba(255,101,132,0.32);
+  --special-bg: rgba(67,233,123,0.14);
+  --special-hover: rgba(67,233,123,0.26);
+
+  --text: #f0f2ff;
+  --text-dim: rgba(240,242,255,0.38);
+  --text-op: #a78bfa;
+  --text-eq: #fff;
+  --text-clear: #ff8fa3;
+  --text-special: #6ee7b7;
+  --display-font: 'DM Mono', monospace;
+  --ui-font: 'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg-1);
+  font-family: var(--ui-font);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* ─────────────────────────────────────
+   ANIMATED BACKGROUND
+───────────────────────────────────── */
+.bg-canvas {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+}
+.bg-orb {
+  position: absolute; border-radius: 50%;
+  filter: blur(90px); animation: orbDrift ease-in-out infinite;
+}
+.orb-1 { width: 500px; height: 500px; background: rgba(108,99,255,0.14); top: -200px; left: -150px; animation-duration: 22s; }
+.orb-2 { width: 400px; height: 400px; background: rgba(255,101,132,0.08); bottom: -150px; right: -100px; animation-duration: 28s; animation-delay: -10s; }
+.orb-3 { width: 300px; height: 300px; background: rgba(67,233,123,0.06); top: 40%; left: 60%; animation-duration: 18s; animation-delay: -6s; }
+@keyframes orbDrift {
+  0%,100%{ transform: translate(0,0) scale(1); }
+  33%{ transform: translate(30px,-25px) scale(1.08); }
+  66%{ transform: translate(-20px,30px) scale(0.94); }
+}
+
+/* Subtle dot grid */
+.bg-canvas::after {
+  content: '';
+  position: absolute; inset: 0;
+  background-image: radial-gradient(circle, rgba(255,255,255,0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ─────────────────────────────────────
+   LAYOUT WRAPPER
+───────────────────────────────────── */
+.wrapper {
+  position: relative; z-index: 1;
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+
+/* ─────────────────────────────────────
+   CALCULATOR SHELL
+───────────────────────────────────── */
+.calc {
+  width: 100%;
+  max-width: 380px;
+  background: rgba(18,21,30,0.72);
+  backdrop-filter: blur(40px) saturate(1.6);
+  -webkit-backdrop-filter: blur(40px) saturate(1.6);
+  border-radius: 32px;
+  border: 1px solid var(--border-bright);
+  box-shadow:
+    0 40px 80px rgba(0,0,0,0.55),
+    0 0 0 1px rgba(255,255,255,0.04) inset,
+    0 1px 0 rgba(255,255,255,0.1) inset;
+  overflow: hidden;
+  animation: calcIn 0.7s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes calcIn {
+  from { opacity:0; transform: scale(0.88) translateY(30px); }
+  to   { opacity:1; transform: scale(1) translateY(0); }
+}
+
+/* top accent line */
+.calc::before {
+  content: '';
+  display: block; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(108,99,255,0.7), rgba(167,139,250,0.5), transparent);
+}
+
+/* ─────────────────────────────────────
+   DISPLAY AREA
+───────────────────────────────────── */
+.display {
+  padding: 28px 28px 18px;
+  position: relative; overflow: hidden;
+  min-height: 148px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+
+/* Side decoration */
+.display::after {
+  content: '';
+  position: absolute; top: 0; right: 0;
+  width: 140px; height: 140px;
+  background: radial-gradient(circle at 100% 0%, rgba(108,99,255,0.12), transparent 65%);
+  pointer-events: none;
+}
+
+.display-history {
+  font-family: var(--display-font);
+  font-size: 14px; font-weight: 300;
+  color: var(--text-dim);
+  min-height: 22px;
+  letter-spacing: 0.04em;
+  text-align: right;
+  margin-bottom: 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.display-expression {
+  font-family: var(--display-font);
+  font-size: 15px; font-weight: 400;
+  color: rgba(167,139,250,0.7);
+  text-align: right;
+  min-height: 24px;
+  margin-bottom: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+
+.display-main {
+  font-family: var(--display-font);
+  font-size: clamp(40px, 11vw, 56px);
+  font-weight: 300;
+  color: var(--text);
+  text-align: right;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transition: font-size 0.15s ease, transform 0.1s ease;
+  word-break: break-all;
+}
+.display-main.small { font-size: clamp(28px, 7vw, 36px); }
+.display-main.flash { animation: numFlash 0.18s ease; }
+@keyframes numFlash {
+  0%  { transform: scale(1); }
+  50% { transform: scale(1.06); color: #a78bfa; }
+  100%{ transform: scale(1); }
+}
+
+/* Error shake */
+.display-main.error {
+  color: var(--accent-2);
+  animation: errShake 0.4s ease;
+}
+@keyframes errShake {
+  0%,100%{ transform: translateX(0); }
+  20%{ transform: translateX(-8px); }
+  40%{ transform: translateX(8px); }
+  60%{ transform: translateX(-5px); }
+  80%{ transform: translateX(5px); }
+}
+
+/* ─────────────────────────────────────
+   DIVIDER
+───────────────────────────────────── */
+.divider {
+  height: 1px;
+  margin: 0 24px;
+  background: linear-gradient(90deg, transparent, var(--border-bright), transparent);
+}
+
+/* ─────────────────────────────────────
+   BUTTONS GRID
+───────────────────────────────────── */
+.buttons {
+  padding: 20px 20px 24px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+/* ─────────────────────────────────────
+   BASE BUTTON
+───────────────────────────────────── */
+.btn {
+  position: relative; overflow: hidden;
+  height: clamp(60px, 15vw, 72px);
+  border: none; border-radius: 18px;
+  font-family: var(--ui-font);
+  font-size: clamp(17px, 4.5vw, 22px);
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  letter-spacing: 0.01em;
+}
+
+/* Shine sweep on hover */
+.btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.09) 50%, transparent 70%);
+  transform: translateX(-100%);
+  transition: transform 0.4s ease;
+}
+.btn:hover::before { transform: translateX(100%); }
+
+/* Top highlight */
+.btn::after {
+  content: '';
+  position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+  background: rgba(255,255,255,0.13);
+  border-radius: 1px;
+}
+
+.btn:active {
+  transform: scale(0.91);
+  transition: transform 0.07s ease;
+}
+
+/* ─── NUMBER BUTTONS ─── */
+.btn-num {
+  background: var(--num-bg);
+  color: var(--text);
+  border: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25), 0 1px 0 rgba(255,255,255,0.07) inset;
+}
+.btn-num:hover {
+  background: var(--num-hover);
+  border-color: rgba(255,255,255,0.1);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+}
+.btn-num:active { background: var(--surface-active); }
+
+/* ZERO spans 2 cols */
+.btn-zero {
+  grid-column: span 2;
+  justify-content: flex-start;
+  padding-left: 28px;
+  letter-spacing: 0.02em;
+}
+
+/* ─── OPERATOR BUTTONS ─── */
+.btn-op {
+  background: var(--op-bg);
+  color: var(--text-op);
+  border: 1px solid rgba(108,99,255,0.2);
+  font-size: clamp(20px, 5vw, 26px);
+  font-weight: 400;
+  box-shadow: 0 4px 14px rgba(108,99,255,0.15), 0 1px 0 rgba(255,255,255,0.06) inset;
+}
+.btn-op:hover {
+  background: var(--op-hover);
+  border-color: rgba(108,99,255,0.38);
+  box-shadow: 0 6px 20px rgba(108,99,255,0.3);
+}
+.btn-op.active-op {
+  background: rgba(108,99,255,0.35);
+  border-color: rgba(108,99,255,0.6);
+  box-shadow: 0 0 0 2px rgba(108,99,255,0.4), 0 6px 20px rgba(108,99,255,0.35);
+  color: #fff;
+}
+
+/* ─── EQUALS BUTTON ─── */
+.btn-eq {
+  background: var(--eq-bg);
+  color: var(--text-eq);
+  border: none;
+  font-size: clamp(22px, 5.5vw, 28px);
+  font-weight: 400;
+  box-shadow: 0 6px 24px rgba(108,99,255,0.5), 0 1px 0 rgba(255,255,255,0.18) inset;
+  animation: eqPulse 3s ease-in-out infinite;
+}
+@keyframes eqPulse {
+  0%,100%{ box-shadow: 0 6px 24px rgba(108,99,255,0.5), 0 1px 0 rgba(255,255,255,0.18) inset; }
+  50%{ box-shadow: 0 8px 32px rgba(108,99,255,0.75), 0 1px 0 rgba(255,255,255,0.18) inset; }
+}
+.btn-eq:hover {
+  box-shadow: 0 10px 36px rgba(108,99,255,0.8), 0 1px 0 rgba(255,255,255,0.18) inset;
+  animation: none;
+}
+.btn-eq:active { transform: scale(0.9); }
+
+/* ─── CLEAR BUTTONS ─── */
+.btn-clear {
+  background: var(--clear-bg);
+  color: var(--text-clear);
+  border: 1px solid rgba(255,101,132,0.18);
+  font-size: clamp(15px, 4vw, 18px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(255,101,132,0.1), 0 1px 0 rgba(255,255,255,0.05) inset;
+}
+.btn-clear:hover {
+  background: var(--clear-hover);
+  border-color: rgba(255,101,132,0.35);
+  box-shadow: 0 6px 20px rgba(255,101,132,0.28);
+}
+
+/* ─── SPECIAL BUTTONS ─── */
+.btn-special {
+  background: var(--special-bg);
+  color: var(--text-special);
+  border: 1px solid rgba(67,233,123,0.16);
+  font-size: clamp(15px, 3.8vw, 18px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 12px rgba(67,233,123,0.08), 0 1px 0 rgba(255,255,255,0.05) inset;
+}
+.btn-special:hover {
+  background: var(--special-hover);
+  border-color: rgba(67,233,123,0.3);
+  box-shadow: 0 6px 18px rgba(67,233,123,0.2);
+}
+
+/* ─────────────────────────────────────
+   RIPPLE EFFECT
+───────────────────────────────────── */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.18);
+  transform: scale(0);
+  animation: rippleAnim 0.5s linear;
+  pointer-events: none;
+}
+@keyframes rippleAnim {
+  to { transform: scale(4); opacity: 0; }
+}
+
+/* ─────────────────────────────────────
+   THEME TOGGLE (top-right corner of display)
+───────────────────────────────────── */
+.display-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 28px 0;
+}
+.calc-label {
+  font-size: 11px; font-weight: 500; letter-spacing: 0.22em;
+  text-transform: uppercase; color: rgba(255,255,255,0.2);
+}
+.mode-indicator {
+  display: flex; gap: 5px; align-items: center;
+}
+.mode-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  transition: all 0.3s;
+}
+.mode-dot.active { box-shadow: 0 0 8px currentColor; }
+.md-1 { background: #6c63ff; color: #6c63ff; }
+.md-2 { background: rgba(255,255,255,0.15); }
+
+/* ─────────────────────────────────────
+   KEYBOARD INDICATOR (bottom)
+───────────────────────────────────── */
+.kb-hint {
+  text-align: center;
+  padding: 0 20px 18px;
+  font-size: 11px; color: rgba(255,255,255,0.14);
+  letter-spacing: 0.1em;
+}
+
+/* ─────────────────────────────────────
+   RESPONSIVE
+───────────────────────────────────── */
+@media (max-height: 700px) {
+  .btn { height: 56px; }
+  .buttons { gap: 8px; padding: 16px 18px 20px; }
+  .display { padding: 18px 24px 14px; min-height: 120px; }
+  .display-main { font-size: clamp(34px, 9vw, 48px); }
+}
+@media (max-height: 580px) {
+  .btn { height: 50px; border-radius: 14px; }
+  .buttons { gap: 7px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-canvas">
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+</div>
+
+<div class="wrapper">
+  <div class="calc">
+
+    <!-- Top label row -->
+    <div class="display-top">
+      <div class="calc-label">Calculator</div>
+      <div class="mode-indicator">
+        <div class="mode-dot md-1 active"></div>
+        <div class="mode-dot md-2"></div>
+        <div class="mode-dot md-2"></div>
+      </div>
+    </div>
+
+    <!-- Display -->
+    <div class="display">
+      <div class="display-history" id="history"></div>
+      <div class="display-expression" id="expression"></div>
+      <div class="display-main" id="mainDisplay">0</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Button Grid -->
+    <div class="buttons">
+
+      <!-- Row 1: AC · +/- · % · ÷ -->
+      <button class="btn btn-clear" onclick="pressBtn('ac')" id="acBtn">AC</button>
+      <button class="btn btn-clear" onclick="pressBtn('sign')">+/−</button>
+      <button class="btn btn-special" onclick="pressBtn('%')">%</button>
+      <button class="btn btn-op" onclick="pressBtn('÷')">÷</button>
+
+      <!-- Row 2: 7 · 8 · 9 · × -->
+      <button class="btn btn-num" onclick="pressBtn('7')">7</button>
+      <button class="btn btn-num" onclick="pressBtn('8')">8</button>
+      <button class="btn btn-num" onclick="pressBtn('9')">9</button>
+      <button class="btn btn-op" onclick="pressBtn('×')">×</button>
+
+      <!-- Row 3: 4 · 5 · 6 · − -->
+      <button class="btn btn-num" onclick="pressBtn('4')">4</button>
+      <button class="btn btn-num" onclick="pressBtn('5')">5</button>
+      <button class="btn btn-num" onclick="pressBtn('6')">6</button>
+      <button class="btn btn-op" onclick="pressBtn('−')">−</button>
+
+      <!-- Row 4: 1 · 2 · 3 · + -->
+      <button class="btn btn-num" onclick="pressBtn('1')">1</button>
+      <button class="btn btn-num" onclick="pressBtn('2')">2</button>
+      <button class="btn btn-num" onclick="pressBtn('3')">3</button>
+      <button class="btn btn-op" onclick="pressBtn('+')">+</button>
+
+      <!-- Row 5: 0 (wide) · . · = -->
+      <button class="btn btn-num btn-zero" onclick="pressBtn('0')">0</button>
+      <button class="btn btn-num" onclick="pressBtn('.')">.</button>
+      <button class="btn btn-eq" onclick="pressBtn('=')">=</button>
+
+    </div>
+
+    <!-- Keyboard hint -->
+    <div class="kb-hint">Keyboard supported · ESC to clear</div>
+
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   CALCULATOR ENGINE
+══════════════════════════════════════ */
+let current = '0';
+let previous = '';
+let operator = null;
+let shouldReplace = false;
+let justCalculated = false;
+let historyStr = '';
+let expressionStr = '';
+
+/* ── DOM refs ── */
+const mainEl   = document.getElementById('mainDisplay');
+const histEl   = document.getElementById('history');
+const exprEl   = document.getElementById('expression');
+const acBtn    = document.getElementById('acBtn');
+
+/* ── Render ── */
+function render() {
+  // Adaptive font size
+  const len = current.replace('-','').length;
+  mainEl.classList.toggle('small', len > 9);
+
+  // Format number for display
+  mainEl.textContent = formatDisplay(current);
+  histEl.textContent = historyStr;
+  exprEl.textContent = expressionStr;
+
+  // AC vs C
+  acBtn.textContent = (current !== '0' || previous !== '') ? 'C' : 'AC';
+
+  // Highlight active operator
+  document.querySelectorAll('.btn-op').forEach(btn => {
+    btn.classList.remove('active-op');
+    if (operator && !shouldReplace && !justCalculated) {
+      if (getOpSymbol(btn.textContent) === operator) btn.classList.add('active-op');
+    }
+  });
+}
+
+function formatDisplay(val) {
+  if (val === 'Error') return 'Error';
+  const num = parseFloat(val);
+  if (isNaN(num)) return val;
+
+  // If the current string has a trailing dot, keep it
+  if (val.endsWith('.')) return val;
+
+  // Integer check
+  if (Number.isInteger(num) && !val.includes('.')) {
+    const abs = Math.abs(num);
+    if (abs >= 1e15) return num.toExponential(6);
+    return num.toLocaleString('en-US', {maximumFractionDigits: 0});
+  }
+
+  // Float — preserve precision but cut trailing zeros
+  const parts = val.split('.');
+  const intPart = parseInt(parts[0], 10);
+  if (Math.abs(intPart) >= 1e12) return num.toExponential(6);
+
+  const formatted = num.toLocaleString('en-US', {
+    maximumFractionDigits: 10,
+    minimumFractionDigits: parts[1] ? Math.min(parts[1].replace(/0+$/,'').length || 1, 10) : 0
+  });
+  if (val.endsWith('.0') || val.endsWith('.')) return formatted;
+  return formatted;
+}
+
+function getOpSymbol(txt) {
+  const map = { '÷': '/', '×': '*', '−': '-', '+': '+' };
+  return map[txt] || txt;
+}
+
+/* ── Flash animation ── */
+function flashDisplay(isError = false) {
+  mainEl.classList.remove('flash', 'error');
+  void mainEl.offsetWidth;
+  mainEl.classList.add(isError ? 'error' : 'flash');
+  setTimeout(() => mainEl.classList.remove('flash', 'error'), 400);
+}
+
+/* ── Ripple ── */
+function addRipple(btn, e) {
+  const rect = btn.getBoundingClientRect();
+  const x = (e.clientX || e.touches?.[0]?.clientX || rect.left + rect.width/2) - rect.left;
+  const y = (e.clientY || e.touches?.[0]?.clientY || rect.top + rect.height/2) - rect.top;
+  const size = Math.max(rect.width, rect.height);
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple';
+  ripple.style.cssText = `width:${size}px;height:${size}px;left:${x - size/2}px;top:${y - size/2}px;`;
+  btn.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 550);
+}
+
+/* ── Main button handler ── */
+function pressBtn(val, sourceEvent) {
+  // Add ripple to clicked button
+  if (sourceEvent?.currentTarget) addRipple(sourceEvent.currentTarget, sourceEvent);
+
+  switch (val) {
+    case 'ac':
+      current = '0'; previous = ''; operator = null;
+      shouldReplace = false; justCalculated = false;
+      historyStr = ''; expressionStr = '';
+      break;
+
+    case 'sign':
+      if (current !== '0' && current !== 'Error') {
+        current = current.startsWith('-') ? current.slice(1) : '-' + current;
+      }
+      break;
+
+    case '%':
+      if (current !== 'Error') {
+        const pct = parseFloat(current) / 100;
+        if (operator && previous !== '') {
+          current = String(parseFloat(previous) * pct);
+        } else {
+          current = String(pct);
+        }
+        expressionStr = '';
+      }
+      break;
+
+    case '÷': case '×': case '−': case '+':
+      if (current === 'Error') break;
+      if (operator && !shouldReplace) {
+        // Chain calculation
+        calculate(false);
+      }
+      previous = current;
+      operator = getOpSymbol(val);
+      expressionStr = formatDisplay(current) + ' ' + val;
+      shouldReplace = true;
+      justCalculated = false;
+      break;
+
+    case '=':
+      if (!operator || current === 'Error') {
+        flashDisplay();
+        break;
+      }
+      calculate(true);
+      break;
+
+    case '.':
+      if (justCalculated) { current = '0.'; justCalculated = false; }
+      if (!current.includes('.')) current += '.';
+      break;
+
+    default:
+      if (current === 'Error') current = '0';
+      if (justCalculated || shouldReplace) {
+        current = val;
+        shouldReplace = false;
+        justCalculated = false;
+      } else {
+        current = current === '0' ? val : current + val;
+      }
+      // Limit length
+      if (current.replace('-','').replace('.','').length > 15) {
+        current = current.slice(0, -1);
+      }
+      break;
+  }
+
+  render();
+}
+
+function calculate(isFinal) {
+  if (!operator || previous === '') return;
+  const a = parseFloat(previous);
+  const b = parseFloat(current);
+  let result;
+
+  switch (operator) {
+    case '/': result = b === 0 ? 'Error' : a / b; break;
+    case '*': result = a * b; break;
+    case '-': result = a - b; break;
+    case '+': result = a + b; break;
+    default:  result = b;
+  }
+
+  const opSymbols = { '/':'÷', '*':'×', '-':'−', '+':'+' };
+  historyStr = formatDisplay(previous) + ' ' + opSymbols[operator] + ' ' + formatDisplay(current) + ' =';
+  expressionStr = '';
+
+  if (result === 'Error') {
+    current = 'Error';
+    flashDisplay(true);
+  } else {
+    // Fix floating point quirks
+    const fixed = parseFloat(result.toFixed(10));
+    current = String(fixed);
+    if (isFinal) flashDisplay();
+  }
+
+  if (isFinal) {
+    previous = '';
+    operator = null;
+    justCalculated = true;
+  } else {
+    previous = current;
+    shouldReplace = true;
+  }
+}
+
+/* ══════════════════════════════════════
+   KEYBOARD SUPPORT
+══════════════════════════════════════ */
+const keyMap = {
+  '0':'0','1':'1','2':'2','3':'3','4':'4',
+  '5':'5','6':'6','7':'7','8':'8','9':'9',
+  '.':'.','Enter':'=','=':'=',
+  '+':'+','-':'−','*':'×','/':'÷',
+  'Escape':'ac','Backspace':'back','Delete':'ac',
+  '%':'%'
+};
+
+document.addEventListener('keydown', e => {
+  const mapped = keyMap[e.key];
+  if (!mapped) return;
+  e.preventDefault();
+
+  if (mapped === 'back') {
+    if (current !== '0' && current !== 'Error' && !justCalculated) {
+      current = current.length > 1 ? current.slice(0,-1) : '0';
+      render();
+    }
+    return;
+  }
+
+  // Flash the corresponding button
+  const btnEls = document.querySelectorAll('.btn');
+  btnEls.forEach(b => {
+    const txt = b.textContent.trim();
+    if (txt === mapped || (mapped === 'ac' && (txt === 'AC' || txt === 'C'))) {
+      b.style.transform = 'scale(0.9)';
+      setTimeout(() => b.style.transform = '', 100);
+    }
+  });
+
+  pressBtn(mapped);
+});
+
+/* ══════════════════════════════════════
+   TOUCH RIPPLE WIRING
+══════════════════════════════════════ */
+document.querySelectorAll('.btn').forEach(btn => {
+  btn.addEventListener('touchstart', e => {
+    addRipple(btn, e);
+  }, { passive: true });
+});
+
+/* ── Initial render ── */
+render();
+</script>
+</body>
+</html>
